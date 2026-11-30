@@ -13,7 +13,12 @@ Sistema web autónomo (100% offline, sin dependencias externas) para generar e i
 - **Exportación PNG 300 DPI:** descarga la etiqueta individual en alta resolución.
 - **Motor QR integrado (`qr.js`):** cumple ISO/IEC 18004, soporta UTF-8 (acentos y `ñ`), niveles de corrección `L/M/Q/H` y renderizado vectorial SVG.
 
-## Uso
+## Uso en línea (GitHub Pages)
+
+Abrí directamente desde cualquier navegador:
+https://arielchaparro.github.io/stikers/
+
+## Uso local
 
 1. Cloná o descargá este repositorio.
 2. Abrí `index.html` directamente en tu navegador (Chrome, Edge o Firefox).
