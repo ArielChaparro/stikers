@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QR Sticker Studio — Etiquetas QR 70 × 25 mm</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style id="dynamic-print-style"></style>
+</head>
+<body>
+  <!-- Barra superior (oculta al imprimir) -->
+  <header class="topbar no-print">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <rect x="3" y="3" width="7" height="7" rx="1"/>
+          <rect x="14" y="3" width="7" height="7" rx="1"/>
+          <rect x="3" y="14" width="7" height="7" rx="1"/>
+          <path d="M14 14h3v3h-3zM19 14h2v2h-2zM14 19h2v2h-2zM18 18h3v3h-3z"/>
+        </svg>
+      </div>
+      <div>
+        <h1>QR Sticker Studio</h1>
+        <p class="subtitle">Etiquetas QR térmicas 7 cm × 2.5 cm listas para imprimir</p>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <span id="total-badge" class="badge">0 etiquetas en cola</span>
+      <button type="button" id="btn-import-csv" class="btn btn-secondary" title="Importar lote desde CSV">
+        Importar CSV
+      </button>
+      <input type="file" id="csv-file-input" accept=".csv,text/csv" hidden />
+      <button type="button" id="btn-csv-template" class="btn btn-ghost" title="Descargar plantilla CSV de ejemplo">
+        Plantilla CSV
+      </button>
+      <button type="button" id="btn-download-png" class="btn btn-secondary" title="Descargar etiqueta actual como PNG (300 DPI)">
+        Descargar PNG
+      </button>
+      <button type="button" id="btn-print" class="btn btn-primary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <polyline points="6 9 6 2 18 2 18 9"/>
+          <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+          <rect x="6" y="14" width="12" height="8"/>
+        </svg>
+        Imprimir Etiquetas
+      </button>
+    </div>
+  </header>
+
+  <!-- Contenido principal (oculto al imprimir) -->
+  <main class="workspace no-print">
+    <!-- Panel izquierdo: Carga de datos y cola de stickers -->
+    <aside class="panel panel-left">
+      <section class="card">
+        <div class="card-header">
+          <h2 id="form-title">1. Datos de la Etiqueta</h2>
+          <button type="button" id="btn-reset-form" class="btn-link">Limpiar</button>
+        </div>
+
+        <form id="sticker-form" autocomplete="off">
+          <div class="form-row">
+            <div class="form-group">
+              <div class="label-row">
+                <label for="f-datetime">Fecha/Hora</label>
+                <button type="button" id="btn-now" class="btn-link">Usar ahora</button>
+              </div>
+              <input type="text" id="f-datetime" placeholder="Ej: 31/07/2025 08:20" maxlength="30" />
+            </div>
+            <div class="form-group form-group-sm">
+              <label for="f-copies">Copias</label>
+              <input type="number" id="f-copies" min="1" max="500" value="1" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="f-nro-is">Nro IS <span class="req">*</span></label>
+            <input type="text" id="f-nro-is" placeholder="Ej: 2856294" maxlength="40" required />
+          </div>
+
+          <div class="form-group">
+            <label for="f-cliente">Cliente <span class="req">*</span></label>
+            <textarea id="f-cliente" rows="2" placeholder="Ej: MITIC-Ministerio de Tecnologías de la Información y Comunicación" maxlength="160" required></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="f-extra">Dato adicional (opcional)</label>
+            <input type="text" id="f-extra" placeholder="Opcional (ej: Sucursal, Técnico, etc.)" maxlength="80" />
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="form-group">
+            <label for="f-qr-mode">Contenido codificado en el QR</label>
+            <select id="f-qr-mode">
+              <option value="auto-text">Automático — Todos los datos (texto legible)</option>
+              <option value="auto-json">Automático — Todos los datos (formato JSON)</option>
+              <option value="auto-code">Automático — Solo Nro IS</option>
+              <option value="custom">Personalizado — URL o texto libre</option>
+            </select>
+          </div>
+
+          <div class="form-group" id="custom-qr-wrap" hidden>
+            <label for="f-qr-custom">Texto o URL del QR</label>
+            <textarea id="f-qr-custom" rows="2" placeholder="Ej: https://miempresa.com/is/2856294"></textarea>
+          </div>
+
+          <div class="qr-payload-preview">
+            <span class="payload-label">Datos que leerá el escáner QR:</span>
+            <code id="qr-payload-text">—</code>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" id="btn-add-sticker" class="btn btn-primary btn-block">
+              + Agregar a la cola
+            </button>
+            <button type="button" id="btn-print-single" class="btn btn-secondary" title="Imprimir solo esta etiqueta ahora">
+              Imprimir ahora
+            </button>
+            <button type="button" id="btn-cancel-edit" class="btn btn-secondary" hidden>
+              Cancelar
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card queue-card">
+        <div class="card-header">
+          <h2>2. Cola de Impresión</h2>
+          <div class="queue-header-actions">
+            <button type="button" id="btn-load-demo" class="btn-link">Cargar ejemplo</button>
+            <button type="button" id="btn-clear-queue" class="btn-link btn-danger-link">Vaciar</button>
+          </div>
+        </div>
+
+        <div id="queue-list" class="queue-list"></div>
+      </section>
+    </aside>
+
+    <!-- Panel derecho: Configuración de tamaño y vistas previas -->
+    <section class="panel panel-right">
+      <div class="card config-card">
+        <div class="card-header">
+          <h2>3. Configuración de Etiqueta e Impresión</h2>
+          <span id="fit-summary" class="fit-summary"></span>
+        </div>
+
+        <div class="config-grid">
+          <div class="form-group">
+            <label for="c-preset">Tamaño de etiqueta</label>
+            <select id="c-preset">
+              <option value="70x25" selected>70 × 25 mm (7 × 2.5 cm)</option>
+              <option value="50x25">50 × 25 mm (Etiqueta chica)</option>
+              <option value="60x40">60 × 40 mm (Etiqueta mediana)</option>
+              <option value="70x50">70 × 50 mm (Etiqueta grande)</option>
+              <option value="40x40">40 × 40 mm (Cuadrada)</option>
+              <option value="custom">Personalizado (mm)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="c-width">Largo / Ancho (mm)</label>
+            <input type="number" id="c-width" min="15" max="200" step="1" value="70" />
+          </div>
+
+          <div class="form-group">
+            <label for="c-height">Alto (mm)</label>
+            <input type="number" id="c-height" min="15" max="200" step="1" value="25" />
+          </div>
+
+          <div class="form-group">
+            <label for="c-paper">Tipo de impresora</label>
+            <select id="c-paper">
+              <option value="thermal" selected>Impresora Térmica (1 por etiqueta)</option>
+              <option value="a4">Hoja A4 (210 × 297 mm)</option>
+              <option value="letter">Hoja Carta (216 × 279 mm)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="c-layout">Diseño</label>
+            <select id="c-layout">
+              <option value="horizontal" selected>Etiqueta (QR izq. + datos centrados)</option>
+              <option value="vertical">Vertical (QR arriba + datos)</option>
+              <option value="qr-only">Solo QR + Nro IS</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="c-ec">Corrección QR</label>
+            <select id="c-ec">
+              <option value="L">L (7% — menos denso)</option>
+              <option value="M" selected>M (15% — recomendado)</option>
+              <option value="Q">Q (25% — resistente)</option>
+              <option value="H">H (30% — máxima)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="c-font-scale">Tamaño texto (<span id="font-scale-val">100%</span>)</label>
+            <input type="range" id="c-font-scale" min="75" max="135" step="5" value="100" />
+          </div>
+
+          <div class="form-group">
+            <label for="c-gap">Separación hoja (mm)</label>
+            <input type="number" id="c-gap" min="0" max="20" step="0.5" value="3" />
+          </div>
+
+          <div class="form-group">
+            <label for="c-margin">Margen hoja (mm)</label>
+            <input type="number" id="c-margin" min="0" max="30" step="1" value="10" />
+          </div>
+
+          <div class="form-group checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" id="c-cutlines" />
+              Imprimir líneas de corte
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Vista previa individual de la etiqueta -->
+      <div class="card preview-single-card">
+        <div class="card-header">
+          <h2>Vista previa de la etiqueta (70 × 25 mm)</h2>
+          <div class="zoom-controls">
+            <span>Zoom:</span>
+            <button type="button" class="btn-chip" data-zoom="1">1× (Real)</button>
+            <button type="button" class="btn-chip active" data-zoom="1.5">1.5×</button>
+            <button type="button" class="btn-chip" data-zoom="2">2×</button>
+          </div>
+        </div>
+        <div class="single-preview-stage">
+          <div id="single-sticker-preview"></div>
+        </div>
+      </div>
+
+      <!-- Vista previa de impresión -->
+      <div class="card preview-sheet-card">
+        <div class="card-header">
+          <h2>Vista previa de impresión</h2>
+          <span id="sheet-info" class="muted"></span>
+        </div>
+        <div id="sheet-preview-stage" class="sheet-preview-stage"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Área real de impresión (solo visible en @media print) -->
+  <div id="print-area" class="print-area"></div>
+
+  <!-- Toast de notificaciones -->
+  <div id="toast" class="toast no-print" role="status" aria-live="polite"></div>
+
+  <script src="qr.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
